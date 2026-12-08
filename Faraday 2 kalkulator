@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Hukum Faraday 2: Simulasi Elektrolisis</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f3f6f4;--surface:#fff;--ink:#16302b;--muted:#587068;--line:#d3dfda;--a:#b4541c;--b:#1f6f8b;--ok:#1c7a4d}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f1b18;--surface:#16272a;--ink:#e4efe9;--muted:#93aaa1;--line:#2a403c;--a:#e08a4f;--b:#5bb3d0;--ok:#5fd09a}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Georgia,serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+h1{font:700 1.7rem/1.2 "Trebuchet MS",sans-serif;margin:8px 0 4px}
+h2{font:600 1.05rem/1.3 "Trebuchet MS",sans-serif;margin:0 0 12px}
+p{margin:0 0 12px}
+.lead,.note{color:var(--muted)}
+.note{font-size:.88rem}
+.law{border-left:4px solid var(--b);background:var(--surface);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+.formula{font:600 1.1rem "Trebuchet MS",sans-serif;text-align:center;padding:10px 0}
+section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font:600 .9rem "Trebuchet MS",sans-serif;margin-bottom:4px}
+select,input{width:100%;padding:9px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.tank{display:flex;gap:12px}
+.tube{flex:1;text-align:center}
+.glass{height:150px;border:2px solid var(--line);border-radius:4px 4px 14px 14px;position:relative;background:var(--bg);overflow:hidden}
+.fill{position:absolute;bottom:0;left:0;right:0;height:0;transition:height .5s ease}
+.a .fill{background:var(--a)}
+.b .fill{background:var(--b)}
+.nm{font:600 .85rem "Trebuchet MS",sans-serif;margin-top:6px}
+.table-wrap{overflow-x:auto;margin-top:14px}
+table{border-collapse:collapse;width:100%;font:.92rem "Trebuchet MS",sans-serif}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+.result{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font:600 1rem "Trebuchet MS",sans-serif}
+.match{color:var(--ok);margin:10px 0 0}
+@media (max-width:520px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Hukum Faraday 2</h1>
+  <p class="lead">Simulasi elektrolisis dua sel yang dialiri muatan listrik yang sama.</p>
+
+  <div class="law">
+    <p>Massa zat yang diendapkan oleh muatan listrik yang sama berbanding lurus dengan massa ekuivalennya.</p>
+    <div class="formula">m₁ : m₂ = e₁ : e₂ &nbsp; dengan e = Ar / n</div>
+  </div>
+
+  <section>
+    <h2>Atur percobaan</h2>
+    <div class="grid">
+      <div><label for="arus">Arus listrik (A)</label><input id="arus" type="number" min="0.1" step="0.1" value="2"></div>
+      <div><label for="waktu">Waktu (detik)</label><input id="waktu" type="number" min="1" step="10" value="1930"></div>
+      <div><label for="zatA">Zat sel 1</label><select id="zatA"></select></div>
+      <div><label for="zatB">Zat sel 2</label><select id="zatB"></select></div>
+    </div>
+    <p class="note" style="margin-top:12px">Kedua sel dirangkai seri, sehingga Q = I × t sama. F = 96.500 C/mol.</p>
+  </section>
+
+  <section aria-live="polite">
+    <h2>Hasil endapan</h2>
+    <div class="tank">
+      <div class="tube a"><div class="glass"><div class="fill" id="fillA"></div></div><div class="nm" id="nmA"></div></div>
+      <div class="tube b"><div class="glass"><div class="fill" id="fillB"></div></div><div class="nm" id="nmB"></div></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Zat</th><th>Ar</th><th>n</th><th>e = Ar/n</th><th>Massa (g)</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-live="polite">
+    <h2>Pembuktian</h2>
+    <div class="result"><span id="rm"></span><span id="re"></span></div>
+    <p id="verdict" class="match"></p>
+  </section>
+
+  <p class="note">Rumus massa: m = (Ar / n) × (I × t / F)</p>
+</main>
+
+<script>
+const F = 96500;
+const ZAT = [
+  {s:"Ag", ar:107.9, n:1}, {s:"Cu", ar:63.5, n:2}, {s:"Zn", ar:65.4, n:2},
+  {s:"Ni", ar:58.7, n:2},  {s:"Al", ar:27,   n:3}, {s:"Au", ar:197,  n:3}
+];
+const $ = id => document.getElementById(id);
+const fmt = (x, d) => x.toLocaleString("id-ID", {minimumFractionDigits:d, maximumFractionDigits:d});
+const massa = (z, I, t) => (z.ar / z.n) * (I * t) / F;
+
+["zatA", "zatB"].forEach((id, i) => {
+  const el = $(id);
+  ZAT.forEach((z, k) => el.add(new Option(z.s + " (Ar " + z.ar + ", n " + z.n + ")", k)));
+  el.value = i;
+  el.addEventListener("change", hitung);
+});
+$("arus").addEventListener("input", hitung);
+$("waktu").addEventListener("input", hitung);
+
+function hitung(){
+  const I = parseFloat($("arus").value), t = parseFloat($("waktu").value);
+  if (!(I > 0) || !(t > 0)) {
+    $("verdict").textContent = "Masukkan arus dan waktu lebih dari 0.";
+    return;
+  }
+  const A = ZAT[$("zatA").value], B = ZAT[$("zatB").value];
+  const mA = massa(A, I, t), mB = massa(B, I, t);
+  const eA = A.ar / A.n, eB = B.ar / B.n;
+
+  $("tbody").innerHTML = [[A, mA, eA], [B, mB, eB]].map(([z, m, e]) =>
+    "<tr><td>" + z.s + "</td><td>" + z.ar + "</td><td>" + z.n +
+    "</td><td>" + fmt(e, 2) + "</td><td>" + fmt(m, 4) + "</td></tr>"
+  ).join("");
+
+  const mx = Math.max(mA, mB);
+  $("fillA").style.height = (mA / mx * 100) + "%";
+  $("fillB").style.height = (mB / mx * 100) + "%";
+  $("nmA").textContent = A.s + ": " + fmt(mA, 3) + " g";
+  $("nmB").textContent = B.s + ": " + fmt(mB, 3) + " g";
+
+  const rm = mA / mB, re = eA / eB;
+  $("rm").textContent = "m(" + A.s + ") / m(" + B.s + ") = " + fmt(rm, 4);
+  $("re").textContent = "e(" + A.s + ") / e(" + B.s + ") = " + fmt(re, 4);
+  $("verdict").textContent = Math.abs(rm - re) < 1e-9
+    ? "Perbandingan massa sama dengan perbandingan massa ekuivalen, sesuai Hukum Faraday 2."
+    : "Perbandingan tidak sama.";
+}
+hitung();
+</script>
+</body>
+</html>
